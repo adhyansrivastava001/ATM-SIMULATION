@@ -1,0 +1,53 @@
+from datetime import datetime
+
+
+class Account:
+    """Holds account data: balance and transaction history."""
+
+    def __init__(self, account_holder: str, initial_balance: float = 0.0):
+        self.account_holder = account_holder
+        self._balance = initial_balance
+        self._transactions: list[dict] = []
+
+        if initial_balance > 0:
+            self._log_transaction("Initial Deposit", initial_balance)
+
+    # ── Getters ──────────────────────────────────────────────────────────────
+
+    @property
+    def balance(self) -> float:
+        return self._balance
+
+    @property
+    def transactions(self) -> list[dict]:
+        return list(self._transactions)          # return a copy
+
+    # ── Internal helpers ──────────────────────────────────────────────────────
+
+    def _log_transaction(self, txn_type: str, amount: float) -> None:
+        self._transactions.append(
+            {
+                "type": txn_type,
+                "amount": amount,
+                "balance_after": self._balance,
+                "timestamp": datetime.now().strftime("%d-%m-%Y %H:%M:%S"),
+            }
+        )
+
+    # ── Public operations ─────────────────────────────────────────────────────
+
+    def deposit(self, amount: float) -> bool:
+        """Add *amount* to balance. Returns True on success."""
+        if amount <= 0:
+            return False
+        self._balance += amount
+        self._log_transaction("Deposit", amount)
+        return True
+
+    def withdraw(self, amount: float) -> bool:
+        """Deduct *amount* from balance. Returns True on success."""
+        if amount <= 0 or amount > self._balance:
+            return False
+        self._balance -= amount
+        self._log_transaction("Withdrawal", amount)
+        return True

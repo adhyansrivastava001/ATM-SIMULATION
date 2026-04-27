@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ATM Simulation</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0b0d0f;
+    --surface:   #13161a;
+    --card:      #1a1e24;
+    --border:    #252a32;
+    --green:     #00e58a;
+    --green-dim: #00e58a22;
+    --green-mid: #00e58a55;
+    --red:       #ff4d6d;
+    --red-dim:   #ff4d6d20;
+    --amber:     #ffb830;
+    --text:      #e8ecf0;
+    --muted:     #6b7585;
+    --mono:      'JetBrains Mono', monospace;
+    --sans:      'Syne', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 32px 16px 64px;
+  }
+
+  /* subtle grid bg */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,138,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,138,.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  .shell {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    animation: fadeUp .5s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity:0; transform:translateY(20px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+  .header-logo {
+    font-family: var(--sans);
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -.5px;
+    color: var(--green);
+  }
+  .header-logo span { color: var(--text); }
+  .header-date {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: .5px;
+  }
+
+  /* ── Balance Card ── */
+  .balance-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 28px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .balance-card::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, var(--green-dim) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .balance-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .balance-amount {
+    font-size: 42px;
+    font-weight: 300;
+    letter-spacing: -1px;
+    color: var(--text);
+    line-height: 1;
+  }
+  .balance-amount .currency {
+    font-size: 22px;
+    color: var(--green);
+    vertical-align: super;
+    font-weight: 500;
+    margin-right: 2px;
+  }
+  .balance-amount .paise {
+    font-size: 22px;
+    color: var(--muted);
+    font-weight: 300;
+  }
+  .balance-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+  }
+  .dot-live {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; box-shadow:0 0 0 0 var(--green-mid); }
+    50%      { opacity:.8; box-shadow:0 0 0 6px transparent; }
+  }
+  .balance-footer-text { font-size: 11px; color: var(--muted); }
+
+  /* ── Input Panel ── */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .panel-title {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .input-row {
+    display: flex;
+    gap: 10px;
+  }
+  .amount-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--text);
+    outline: none;
+    transition: border-color .2s;
+  }
+  .amount-input::placeholder { color: var(--muted); font-size: 14px; }
+  .amount-input:focus { border-color: var(--green-mid); }
+
+  /* ── Buttons ── */
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .btn {
+    padding: 13px 10px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    cursor: pointer;
+    transition: all .15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  .btn-deposit {
+    background: var(--green-dim);
+    border-color: var(--green-mid);
+    color: var(--green);
+  }
+  .btn-deposit:hover { background: var(--green); color: #000; }
+
+  .btn-withdraw {
+    background: var(--red-dim);
+    border-color: #ff4d6d44;
+    color: var(--red);
+  }
+  .btn-withdraw:hover { background: var(--red); color: #fff; }
+
+  .btn-statement {
+    grid-column: 1 / -1;
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--muted);
+  }
+  .btn-statement:hover { border-color: var(--amber); color: var(--amber); background: #ffb83011; }
+
+  /* ── Toast ── */
+  .toast {
+    display: none;
+    padding: 13px 18px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 400;
+    border: 1px solid;
+    animation: slideIn .25s ease;
+  }
+  @keyframes slideIn {
+    from { opacity:0; transform:translateY(-8px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+  .toast.success { background: var(--green-dim); border-color: var(--green-mid); color: var(--green); }
+  .toast.error   { background: var(--red-dim);   border-color: #ff4d6d44;        color: var(--red); }
+
+  /* ── Statement ── */
+  .statement-section {
+    display: none;
+    flex-direction: column;
+    gap: 0;
+  }
+  .statement-section.visible { display: flex; }
+
+  .statement-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 28px 16px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px 20px 0 0;
+    border-bottom: none;
+  }
+  .statement-header-title {
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .txn-count {
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface);
+    padding: 3px 10px;
+    border-radius: 99px;
+    border: 1px solid var(--border);
+  }
+
+  .txn-list {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 20px 20px;
+    overflow: hidden;
+    max-height: 340px;
+    overflow-y: auto;
+  }
+  .txn-list::-webkit-scrollbar { width: 4px; }
+  .txn-list::-webkit-scrollbar-track { background: transparent; }
+  .txn-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .txn-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--border);
+    animation: fadeUp .3s ease both;
+  }
+  .txn-item:last-child { border-bottom: none; }
+
+  .txn-left { display: flex; align-items: center; gap: 14px; }
+  .txn-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+  .txn-icon.dep  { background: var(--green-dim); }
+  .txn-icon.with { background: var(--red-dim); }
+  .txn-icon.init { background: #ffb83018; }
+
+  .txn-type { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--text); }
+  .txn-time { font-size: 10px; color: var(--muted); margin-top: 2px; letter-spacing: .3px; }
+
+  .txn-right { text-align: right; }
+  .txn-amount { font-size: 15px; font-weight: 500; }
+  .txn-amount.dep  { color: var(--green); }
+  .txn-amount.with { color: var(--red); }
+  .txn-amount.init { color: var(--amber); }
+  .txn-balance { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  .empty-state {
+    padding: 40px 28px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  /* ── Divider ── */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+    margin: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-logo">PY<span>ATM</span></div>
+    <div class="header-date" id="live-date"></div>
+  </div>
+
+  <!-- Balance Card -->
+  <div class="balance-card">
+    <div class="balance-label">Available Balance</div>
+    <div class="balance-amount">
+      <span class="currency">₹</span>
+      <span id="bal-whole">10,000</span><span class="paise">.<span id="bal-paise">00</span></span>
+    </div>
+    <div class="balance-footer">
+      <div class="dot-live"></div>
+      <div class="balance-footer-text">Account Active &nbsp;·&nbsp; <span id="txn-summary">0 transactions</span></div>
+    </div>
+  </div>
+
+  <!-- Input + Actions -->
+  <div class="panel">
+    <div class="panel-title">Quick Transaction</div>
+    <div class="input-row">
+      <input class="amount-input" id="amount-input" type="number" min="1" placeholder="Enter amount (₹)" />
+    </div>
+    <div id="toast" class="toast"></div>
+    <div class="btn-row">
+      <button class="btn btn-deposit"  onclick="doDeposit()">↑ Deposit</button>
+      <button class="btn btn-withdraw" onclick="doWithdraw()">↓ Withdraw</button>
+    </div>
+    <button class="btn btn-statement" onclick="toggleStatement()">
+      <span id="stmt-btn-text">☰ View Statement</span>
+    </button>
+  </div>
+
+  <!-- Statement -->
+  <div class="statement-section" id="statement-section">
+    <div class="statement-header">
+      <div class="statement-header-title">Transaction History</div>
+      <div class="txn-count" id="txn-count">0 records</div>
+    </div>
+    <div class="divider"></div>
+    <div class="txn-list" id="txn-list">
+      <div class="empty-state">No transactions yet.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let balance = 10000.00;
+  const transactions = [];
+
+  // initial deposit record
+  transactions.push({
+    type: 'init',
+    label: 'Initial Balance',
+    amount: 10000,
+    balance: 10000,
+    time: new Date()
+  });
+
+  function fmt(n) {
+    return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function updateBalance() {
+    const parts = fmt(balance).split('.');
+    document.getElementById('bal-whole').textContent = parts[0];
+    document.getElementById('bal-paise').textContent = parts[1];
+    const count = transactions.length;
+    document.getElementById('txn-summary').textContent =
+      count + ' transaction' + (count === 1 ? '' : 's');
+    document.getElementById('txn-count').textContent =
+      count + ' record' + (count === 1 ? '' : 's');
+  }
+
+  function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast ' + type;
+    t.style.display = 'block';
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.style.display = 'none'; }, 3200);
+  }
+
+  function getAmount() {
+    const val = parseFloat(document.getElementById('amount-input').value);
+    document.getElementById('amount-input').value = '';
+    return val;
+  }
+
+  function doDeposit() {
+    const amount = getAmount();
+    if (isNaN(amount) || amount <= 0) {
+      showToast('⚠ Enter a valid positive amount.', 'error'); return;
+    }
+    if (amount > 100000) {
+      showToast('⚠ Max single deposit is ₹1,00,000.', 'error'); return;
+    }
+    balance += amount;
+    transactions.unshift({ type:'dep', label:'Deposit', amount, balance, time: new Date() });
+    updateBalance();
+    renderStatement();
+    showToast('✓ ₹' + fmt(amount) + ' deposited successfully.', 'success');
+  }
+
+  function doWithdraw() {
+    const amount = getAmount();
+    if (isNaN(amount) || amount <= 0) {
+      showToast('⚠ Enter a valid positive amount.', 'error'); return;
+    }
+    if (amount > balance) {
+      showToast('⚠ Insufficient funds. Balance: ₹' + fmt(balance), 'error'); return;
+    }
+    balance -= amount;
+    transactions.unshift({ type:'with', label:'Withdrawal', amount, balance, time: new Date() });
+    updateBalance();
+    renderStatement();
+    showToast('✓ ₹' + fmt(amount) + ' withdrawn successfully.', 'success');
+  }
+
+  function toggleStatement() {
+    const sec = document.getElementById('statement-section');
+    const btn = document.getElementById('stmt-btn-text');
+    const visible = sec.classList.toggle('visible');
+    btn.textContent = visible ? '✕ Hide Statement' : '☰ View Statement';
+    if (visible) renderStatement();
+  }
+
+  function timeStr(d) {
+    return d.toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })
+      + '  ' + d.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit', hour12:true });
+  }
+
+  function renderStatement() {
+    const list = document.getElementById('txn-list');
+    if (transactions.length === 0) {
+      list.innerHTML = '<div class="empty-state">No transactions yet.</div>';
+      return;
+    }
+    list.innerHTML = transactions.map((t, i) => {
+      const icon  = t.type === 'dep' ? '↑' : t.type === 'with' ? '↓' : '★';
+      const sign  = t.type === 'dep' ? '+' : t.type === 'with' ? '−' : '';
+      return `
+        <div class="txn-item" style="animation-delay:${i * 0.04}s">
+          <div class="txn-left">
+            <div class="txn-icon ${t.type}">${icon}</div>
+            <div>
+              <div class="txn-type">${t.label}</div>
+              <div class="txn-time">${timeStr(t.time)}</div>
+            </div>
+          </div>
+          <div class="txn-right">
+            <div class="txn-amount ${t.type}">${sign}₹${fmt(t.amount)}</div>
+            <div class="txn-balance">Bal: ₹${fmt(t.balance)}</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // Live clock
+  function updateDate() {
+    document.getElementById('live-date').textContent =
+      new Date().toLocaleDateString('en-IN', { weekday:'short', day:'2-digit', month:'short' })
+      + '  ' + new Date().toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit', hour12:true });
+  }
+  updateDate();
+  setInterval(updateDate, 10000);
+
+  // Allow Enter key on input
+  document.getElementById('amount-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doDeposit();
+  });
+
+  updateBalance();
+</script>
+</body>
+</html>
